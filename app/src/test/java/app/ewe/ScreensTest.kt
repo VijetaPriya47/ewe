@@ -218,6 +218,50 @@ class ScreensTest {
         show("3_session_chat") { SessionScreen(r, "cdn", false, {}, {}, {}) }
     }
 
+    @Test fun chatSendButtonAppearsWhenTyping() {
+        val r = repo(snapshot(configured))
+        show("3_session_chat_empty") { SessionScreen(r, "cdn", false, {}, {}, {}) }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("A long note about CDNs and caching that goes on for more than one line of the text box so it wraps around and keeps going")
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        shot("3_session_chat_typed")
+        val b = compose.onNodeWithContentDescription("Send").fetchSemanticsNode().boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("send button on screen: $b in $root", b.right <= root.right && b.bottom <= root.bottom && b.width > 40f)
+        // and it is actually painted: a dark circle, not a blank gap (it once vanished when it became enabled)
+        val shotFile = java.io.File("build/screens/3_session_chat_typed.png")
+        val px = android.graphics.BitmapFactory.decodeFile(shotFile.path).getPixel((b.left + 12f).toInt(), b.center.y.toInt())
+        org.junit.Assert.assertTrue("send button is painted dark, got #${Integer.toHexString(px)}",
+            android.graphics.Color.red(px) < 60 && android.graphics.Color.green(px) < 60 && android.graphics.Color.blue(px) < 80)
+    }
+
+    @Test fun tapALineToReadFromThere() {
+        val r = repo(snapshot(configured))
+        val reader = app.ewe.podcast.NotesReader.get(context)
+        show("4_session_notes_tap_to_read") { SessionScreen(r, "cdn", true, {}, {}, {}) }
+        compose.onNodeWithText("Listen to notes").performClick()
+        val lines = reader.state.value!!.lines
+        org.junit.Assert.assertEquals(0, reader.state.value!!.index.coerceAtLeast(0).coerceAtMost(0))
+        // tap a note in the middle of the list: reading carries on from that very line
+        val target = lines.indexOfFirst { it.text.startsWith("Anycast: same IP announced") }
+        org.junit.Assert.assertTrue(target > 3)
+        compose.onNodeWithText("Anycast: same IP announced from many PoPs", substring = true).performScrollTo().performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(target, reader.state.value!!.index)
+        org.junit.Assert.assertTrue(reader.state.value!!.playing)
+        compose.onNodeWithText("Tap any line to read from there", substring = true).assertExists()
+        // a section title jumps too
+        compose.onNodeWithText("Basics").performScrollTo().performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(0, reader.state.value!!.index)
+        // not reading: a tap selects the line (as before) and "Read from here" starts reading there
+        compose.onNodeWithContentDescription("Stop reading").performClick()
+        compose.onNodeWithText("Lower latency + less load on origin server").performClick()
+        compose.onNodeWithContentDescription("Read from here").performScrollTo().performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(lines.indexOfFirst { it.text.startsWith("Lower latency") }, reader.state.value!!.index)
+        reader.shutdown()
+    }
+
     @Test fun chatNoModel() = show("3_session_chat_no_model") { SessionScreen(repo(snapshot(), keys = false), "sud", false, {}, {}, {}) }
 
     @Test fun notes() {

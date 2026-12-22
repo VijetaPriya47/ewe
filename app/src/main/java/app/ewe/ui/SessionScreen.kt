@@ -515,6 +515,7 @@ private fun ColumnScope.NotesTab(repo: Repository, snap: Snapshot, session: Sess
 
     LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
         item { androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (reading != null) Text("Tap any line to read from there. Press and hold a line to edit it.", style = ts(12, 400, C.G500, 1.4f))
             if (spoken.isNotEmpty() && reading == null) Row(
                 Modifier.clip(RoundedCornerShape(999.dp)).border(1.dp, C.G200, RoundedCornerShape(999.dp))
                     .clickable(role = Role.Button) { reader.play(session.id, session.title, spoken) }.padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
@@ -570,6 +571,10 @@ private fun ColumnScope.NotesTab(repo: Repository, snap: Snapshot, session: Sess
                 val now = nowKey == key
                 val mark = highlightColor(p.bullet.highlight)
                 val toggle = { selected = if (isSel) null else key }
+                // While the notes are being read, tapping a line reads from there and carries on to the end
+                val lineIdx = spoken.indexOfFirst { it.key == key }
+                val readFromHere = { if (lineIdx >= 0) reader.play(session.id, session.title, spoken, lineIdx) }
+                val tap: () -> Unit = { if (reading != null && lineIdx >= 0) readFromHere() else toggle() }
                 Column(Modifier.fillMaxWidth()) {
                     if (p.bullet.isDiagram || p.bullet.isCode || p.bullet.isTable || p.bullet.isFigure) Box(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(mark ?: androidx.compose.ui.graphics.Color.Transparent)
@@ -581,11 +586,14 @@ private fun ColumnScope.NotesTab(repo: Repository, snap: Snapshot, session: Sess
                                 onFixed = { repo.saveRepairedDiagram(p.bullet.id, it) },
                                 aiFix = { code, error -> repo.fixDiagram(code, error) })
                             p.bullet.isCode -> CodeBlock(p.bullet.content, p.bullet.lang, onLabel = toggle)
-                            else -> NoteTable(Rich.refsToShown(p.bullet.content, snap), onLabel = toggle)
+                            else -> NoteTable(Rich.refsToShown(p.bullet.content, snap), onLabel = tap)
                         }
                     }
                     else Row(Modifier.fillMaxWidth().padding(start = indent).clip(RoundedCornerShape(8.dp)).background(if (now) C.BlueBg else mark ?: if (isSel) C.G100 else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { selected = if (isSel) null else key }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        .then(if (reading != null && lineIdx >= 0)
+                            // reading: tap jumps to this line; press and hold still selects it (edit, highlight, delete)
+                            Modifier.combinedClickable(onClickLabel = "Read from here", onLongClickLabel = "Select", onLongClick = toggle, onClick = readFromHere)
+                        else Modifier.clickable { toggle() }).padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BulletMark(level, if (p.bullet.dateAdded >= weekAgo) C.BlueDot else C.G300)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -627,6 +635,7 @@ private fun ColumnScope.NotesTab(repo: Repository, snap: Snapshot, session: Sess
                                     .copy(textDecoration = TextDecoration.Underline))
                             }
                             Spacer(Modifier.weight(1f))
+                            if (lineIdx >= 0) IconBtn(Ic.Speaker, "Read from here", tint = C.G500, size = 40.dp, iconSize = 18.dp) { selected = null; readFromHere() }
                             if (p.bullet.kind == "text") {
                                 IconBtn(Ic.Outdent, "Outdent point", tint = if (level > 0) C.G500 else C.G300, size = 40.dp, iconSize = 18.dp, enabled = level > 0) {
                                     run.go { repo.setLevel(p.bullet.id, level - 1) }

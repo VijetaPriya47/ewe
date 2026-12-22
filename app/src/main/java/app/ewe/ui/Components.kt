@@ -146,12 +146,15 @@ fun StatusTag(s: Session, size: Int = 12) =
 @Composable
 fun IconBtn(icon: ImageVector, label: String, tint: Color = C.G700, size: Dp = 44.dp, iconSize: Dp = 22.dp,
             bg: Color = Color.Transparent, enabled: Boolean = true, onClick: () -> Unit) {
+    // A disabled button is faded by lightening its colours, not with an alpha layer: switching a layer on
+    // and off made the Send button vanish when it became enabled (it stayed clickable, but was not drawn).
+    val fade = if (enabled) 1f else 0.4f
     Box(
-        Modifier.size(size).clip(CircleShape).background(bg)
+        Modifier.size(size).clip(CircleShape).background(bg.copy(alpha = bg.alpha * fade))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }.alpha(if (enabled) 1f else 0.4f),
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize)) }
+    ) { Icon(icon, null, tint = tint.copy(alpha = tint.alpha * fade), modifier = Modifier.size(iconSize)) }
 }
 
 @Composable

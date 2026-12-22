@@ -3,6 +3,20 @@
 Every release of ewe is listed here, newest first. Install a release from the repository's
 **Releases** page; each build installs over the previous one.
 
+## 0.18.0 — 2026-12-22
+
+### Added
+- **Tap a line to read from there.** While the notes are being read aloud, tap any line (or a table, or a
+  section title) and the voice jumps to it and carries on to the end. Press and hold a line to select it
+  for editing, highlighting or deleting while reading. When nothing is being read, tap a line to select it
+  as before, then use the new **Read from here** speaker button to start reading at that line.
+
+### Fixed
+- **The Send button was invisible once you typed.** It was still there (tapping the same spot sent the
+  message) but wasn't drawn. Disabled buttons are now faded by lightening their colours instead of with a
+  transparency layer, which is what made enabled buttons disappear. The same fix covers every other
+  round button in the app.
+
 ## 0.17.0 — 2026-11-15
 
 ### Added
